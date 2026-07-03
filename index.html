@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>♪〇〇の名産地・名産品～♫</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f7fa;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        h1 {
+            font-size: 24px;
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+        .mode-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        button.mode-btn {
+            font-size: 18px;
+            padding: 10px 20px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background-color: #3498db;
+            color: white;
+            transition: background 0.2s;
+            height: 44px;
+        }
+        button.mode-btn:hover {
+            background-color: #2980b9;
+        }
+        button.active {
+            background-color: #2c3e50 !important;
+            font-weight: bold;
+        }
+        
+        /* シャッフル枠とドラムピッカーのスタイル */
+        .shuffle-box {
+            border: 2px solid #3498db;
+            background-color: #ebf5fb;
+            padding: 5px 10px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .picker-container {
+            display: none; /* 初期状態（No.通り）は非表示 */
+            align-items: center;
+            gap: 5px;
+            font-size: 14px;
+            color: #2c3e50;
+            font-weight: bold;
+        }
+        
+        /* ドラムロール本体 (iPhoneのタイマー風・選んだ1行だけを見せる構造) */
+        .drum-picker {
+            width: 65px;
+            height: 40px; /* 1行分の高さに固定して1つだけ表示させる */
+            overflow-y: scroll;
+            scroll-snap-type: y mandatory;
+            border: 2px solid #3498db;
+            border-radius: 6px;
+            background: white;
+            scrollbar-width: none;
+            position: relative;
+        }
+        .drum-picker::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .picker-item {
+            height: 40px;
+            line-height: 40px;
+            text-align: center;
+            font-size: 20px; /* 数字を大きく見やすく */
+            font-weight: bold;
+            color: #2c3e50;
+            scroll-snap-align: center;
+            cursor: pointer;
+        }
+
+        .quiz-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 25px;
+            width: 90%;
+            max-width: 800px;
+            text-align: center;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .question-title {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        .ranking-box {
+            background-color: #edf2f7;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 20px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            min-height: 100px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background-color 0.15s ease;
+        }
+        .flash-active {
+            background-color: #cbd5e0 !important;
+        }
+        .result-message {
+            font-size: 36px;
+            font-weight: bold;
+            height: 50px;
+            margin-bottom: 20px;
+        }
+        .result-correct {
+            color: #ff0000;
+        }
+        .result-incorrect {
+            color: #000000;
+        }
+        .choices-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 12px;
+            width: 90%;
+            max-width: 800px;
+            margin-bottom: 40px;
+        }
+        button.choice-btn {
+            font-size: 16px;
+            padding: 12px;
+            background-color: #fff;
+            border: 2px solid #cbd5e0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+        button.choice-btn:hover {
+            background-color: #e2e8f0;
+            border-color: #a0aec0;
+        }
+        .nav-buttons {
+            margin-top: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+        }
+        button.nav-btn {
+            font-size: 16px;
+            padding: 8px 16px;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        #btn-prev {
+            background-color: #e67e22;
+        }
+        #btn-next {
+            background-color: #2ecc71;
+        }
+        .combo-display {
+            font-size: 14px;
+            color: #718096;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            opacity: 0;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1001; /* ポップアップより手前に表示 */
+        }
+        @keyframes launch-left {
+            0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translate(var(--x), var(--y)) rotate(360deg); opacity: 0; }
+        }
+        @keyframes launch-right {
+            0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translate(var(--x), var(--y)) rotate(-360deg); opacity: 0; }
+        }
+        .congratulations-overlay {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.5);
+            background: rgba(255, 255, 255, 0.95);
+            border: 4px solid #f1c40f;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            min-width: 280px;
+        }
+        .congratulations-overlay.show {
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+            visibility: visible;
+        }
+        .congratulations-overlay h2 {
+            font-size: 32px;
+            color: #e74c3c;
+            margin: 0 0 10px 0;
+            white-space: nowrap;
+        }
+        .congratulations-overlay p {
+            font-size: 20px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin: 0;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>♪〇〇の名産地・名産品～♫</h1>
+
+    <div class="mode-container">
+        <button id="btn-normal" class="mode-btn active" onclick="setMode('normal')">No.通り</button>
+        
+        <div class="shuffle-box">
+            <button id="btn-shuffle" class="mode-btn" onclick="setMode('shuffle')">シャッフル</button>
+            <div class="picker-container" id="picker-area">
+                <span>(範囲:No.</span>
+                <div class="drum-picker" id="picker-start" onscroll="debounceScroll('start')"></div>
+                <span>～ No.</span>
+                <div class="drum-picker" id="picker-end" onscroll="debounceScroll('end')"></div>
+                <span>)</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="quiz-container">
+        <div class="combo-display" id="combo-text">連続正解: 0 回</div>
+        <div class="question-title">次の都道府県のランキングの生産品は？</div>
+        <div id="ranking-display" class="ranking-box">データを読み込んでいます...</div>
+        <div id="result-display" class="result-message"></div>
+        
+        <div class="nav-buttons">
+            <button id="btn-prev" class="nav-btn" onclick="prevQuestion()" style="display: none;">前に戻る</button>
+            <span id="progress-display">0 / 0</span>
+            <button id="btn-next" class="nav-btn" onclick="nextQuestion()" style="display: none;">次の問題へ</button>
+        </div>
+    </div>
+
+    <div id="choices-grid" class="choices-container"></div>
+
+    <div id="congrats-popup" class="congratulations-overlay">
+        <h2 id="congrats-title">おめでとう！</h2>
+        <p id="congrats-msg">５問連続で正解しました！がんばりました！ 🎉</p>
+    </div>
+
+    <script>
+        const quizData = [
+            { no: 1, name: "だいこん", ranking: "1位: 千葉県, 2位: 北海道, 3位: 青森県, 4位: 鹿児島県" },
+            { no: 2, name: "はくさい", ranking: "1位: 茨城県, 2位: 長野県, 3位: 群馬県, 4位: 埼玉県" },
+            { no: 3, name: "キャベツ", ranking: "1位: 群馬県, 2位: 愛知県, 3位: 千葉県, 4位: 茨城県" },
+            { no: 4, name: "トマト", ranking: "1位: 熊本県, 2位: 北海道, 3位: 愛知県, 4位: 茨城県" },
+            { no: 5, name: "レタス", ranking: "1位: 長野県, 2位: 茨城県, 3位: 群馬県, 4位: 長崎県" },
+            { no: 6, name: "きゅうり", ranking: "1位: 宮崎県, 2位: 群馬県, 3位: 埼玉県, 4位: 福島県" },
+            { no: 7, name: "なす", ranking: "1位: 高知県, 2位: 熊本県, 3位: 群馬県, 4位: 福岡県" },
+            { no: 8, name: "ねぎ", ranking: "1位: 茨城県, 2位: 埼玉県, 3位: 千葉県, 4位: 大分県" },
+            { no: 9, name: "たまねぎ", ranking: "1位: 北海道, 2位: 兵庫県, 3位: 佐賀県, 4位: 長崎県" },
+            { no: 10, name: "にんじん", ranking: "1位: 北海道, 2位: 千葉県, 3位: 徳島県, 4位: 青森県" },
+            { no: 11, name: "ピーマン", ranking: "1位: 茨城県, 2位: 宮崎県, 3位: 高知県, 4位: 鹿児島県" },
+            { no: 12, name: "ほうれんそう", ranking: "1位: 群馬県, 2位: 埼玉県, 3位: 千葉県, 4位: 茨城県" },
+            { no: 13, name: "いちご", ranking: "1位: 栃木県, 2位: 福岡県, 3位: 熊本県, 4位: 愛知県" },
+            { no: 14, name: "すいか", ranking: "1位: 熊本県, 2位: 千葉県, 3位: 山形県, 4位: 鳥取県" },
+            { no: 15, name: "メロン", ranking: "1位: 茨城県, 2位: 熊本県, 3位: 北海道, 4位: 山形県" },
+            { no: 16, name: "りんご", ranking: "1位: 青森県, 2位: 長野県, 3位: 岩手県, 4位: 山形県" },
+            { no: 17, name: "みかん", ranking: "1位: 和歌山県, 2位: 愛媛県, 3位: 静岡県, 4位: 熊本県" },
+            { no: 18, name: "日本なし", ranking: "1位: 千葉県, 2位: 茨城県, 3位: 栃木県, 4位: 福島県" },
+            { no: 19, name: "ぶどう", ranking: "1位: 山梨県, 2位: 長野県, 3位: 岡山県, 4位: 山形県" },
+            { no: 20, name: "もも", ranking: "1位: 山梨県, 2位: 福島県, 3位: 長野県, 4位: 山形県" },
+            { no: 21, name: "かき", ranking: "1位: 和歌山県, 2位: 奈良県, 3位: 福岡県, 4位: 岐阜県" },
+            { no: 22, name: "うめ（3位まで）", ranking: "1位: 和歌山県, 2位: 群馬県, 3位: 福井県" },
+            { no: 23, name: "びわ（3位まで）", ranking: "1位: 長崎県, 2位: 千葉県, 3位: 鹿児島県" },
+            { no: 24, name: "おうとう", ranking: "1位: 山形県, 2位: 北海道, 3位: 山梨県" },
+            { no: 25, name: "茶", ranking: "1位: 静岡県, 2位: 鹿児島県, 3位: 三重県, 4位: 宮崎県" },
+            { no: 26, name: "さとうきび（2位まで）", ranking: "1位: 沖縄県, 2位: 鹿児島県" },
+            { no: 27, name: "こんにゃくいも（1位のみ）", ranking: "1位: 群馬県" },
+            { no: 28, name: "てんさい（1位のみ）", ranking: "1位: 北海道" },
+            { no: 29, name: "いぐさ（1位のみ）", ranking: "1位: 熊本県" },
+            { no: 30, name: "コメ", ranking: "1位: 新潟県, 2位: 北海道, 3位: 秋田県, 4位: 宮城県" },
+            { no: 31, name: "じゃがいも", ranking: "1位: 北海道, 2位: 長崎県, 3位: 鹿児島県, 4位: 茨城県" },
+            { no: 32, name: "さつまいも", ranking: "1位: 鹿児島県, 2位: 茨城県, 3位: 千葉県, 4位: 宮崎県" },
+            { no: 33, name: "大豆", ranking: "1位: 北海道, 2位: 宮城県, 3位: 佐賀県, 4位: 福岡県" },
+            { no: 34, name: "そば", ranking: "1位: 北海道, 2位: 茨城県, 3位: 長野県, 4位: 山形県" },
+            { no: 35, name: "乳用牛", ranking: "1位: 北海道, 2位: 栃木県, 3位: 熊本県, 4位: 岩手県" },
+            { no: 36, name: "肉用牛", ranking: "1位: 北海道, 2位: 鹿児島県, 3位: 宮崎県, 4位: 熊本県" },
+            { no: 37, name: "ぶた", ranking: "1位: 鹿児島県, 2位: 北海道, 3位: 宮崎県, 4位: 群馬県" },
+            { no: 38, name: "採卵鶏", ranking: "1位: 千葉県, 2位: 茨城県, 3位: 鹿児島県, 4位: 岡山県" },
+            { no: 39, name: "肉用若鶏（ブロイラー）", ranking: "1位: 鹿児島県, 2位: 宮崎県, 3位: 岩手県, 4位: 青森県" }
+        ];
+
+        let currentQuestions = [];
+        let currentIndex = 0;
+        let currentMode = 'normal';
+        let consecutiveCorrectCount = 0;
+        
+        let selectedStartNo = 1;
+        let selectedEndNo = 5;
+        let scrollTimer = null;
+        let isInitializing = true;
+
+        window.onload = function() {
+            buildPickers();
+            initChoices();
+            
+            setPickerValue('start', 1);
+            setPickerValue('end', 5);
+            
+            setTimeout(() => {
+                isInitializing = false;
+                startQuiz();
+            }, 200);
+        };
+
+        function buildPickers() {
+            const startDiv = document.getElementById('picker-start');
+            const endDiv = document.getElementById('picker-end');
+            
+            for(let i=1; i<=39; i++) {
+                const itemStart = document.createElement('div');
+                itemStart.className = 'picker-item';
+                itemStart.textContent = i;
+                startDiv.appendChild(itemStart);
+
+                const itemEnd = document.createElement('div');
+                itemEnd.className = 'picker-item';
+                itemEnd.textContent = i;
+                endDiv.appendChild(itemEnd);
+            }
+        }
+
+        function debounceScroll(type) {
+            if (isInitializing) return;
+            if (currentMode === 'normal') return; 
+            
+            clearTimeout(scrollTimer);
+            scrollTimer = setTimeout(() => {
+                const picker = document.getElementById(`picker-${type}`);
+                const index = Math.round(picker.scrollTop / 40) + 1;
+                const safeValue = Math.max(1, Math.min(39, index));
+                
+                picker.scrollTop = (safeValue - 1) * 40;
+                
+                if (type === 'start') {
+                    selectedStartNo = safeValue;
+                } else {
+                    selectedEndNo = safeValue;
+                }
+                startQuiz();
+            }, 100);
+        }
+
+        function setPickerValue(type, val) {
+            const picker = document.getElementById(`picker-${type}`);
+            picker.scrollTop = (val - 1) * 40;
+            if (type === 'start') selectedStartNo = val;
+            if (type === 'end') selectedEndNo = val;
+        }
+
+        function initChoices() {
+            const grid = document.getElementById('choices-grid');
+            grid.innerHTML = '';
+            quizData.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.textContent = `${item.no}. ${item.name}`;
+                btn.onclick = () => selectAnswer(item.name);
+                grid.appendChild(btn);
+            });
+        }
+
+        function resetCombo() {
+            consecutiveCorrectCount = 0;
+            updateComboDisplay();
+        }
+
+        function updateComboDisplay() {
+            document.getElementById('combo-text').textContent = `連続正解: ${consecutiveCorrectCount} 回`;
+        }
+
+        function startQuiz() {
+            currentIndex = 0;
+            resetCombo();
+            document.getElementById('result-display').textContent = '';
+            document.getElementById('btn-next').style.display = 'none';
+            document.getElementById('btn-prev').style.display = 'none';
+
+            let filteredData = [];
+
+            if (currentMode === 'normal') {
+                filteredData = [...quizData];
+                currentQuestions = filteredData.sort((a, b) => a.no - b.no);
+            } else {
+                let minNo = Math.min(selectedStartNo, selectedEndNo);
+                let maxNo = Math.max(selectedStartNo, selectedEndNo);
+                filteredData = quizData.filter(item => item.no >= minNo && item.no <= maxNo);
+
+                currentQuestions = [...filteredData];
+                for (let i = currentQuestions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [currentQuestions[i], currentQuestions[j]] = [currentQuestions[j], currentQuestions[i]];
+                }
+            }
+
+            if (currentQuestions.length === 0) {
+                document.getElementById('ranking-display').textContent = "範囲内に問題がありません。";
+                return;
+            }
+            showQuestion();
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('btn-normal').classList.toggle('active', mode === 'normal');
+            document.getElementById('btn-shuffle').classList.toggle('active', mode === 'shuffle');
+            
+            const pickerArea = document.getElementById('picker-area');
+            if (mode === 'shuffle') {
+                pickerArea.style.display = 'flex';
+                setTimeout(() => {
+                    setPickerValue('start', selectedStartNo);
+                    setPickerValue('end', selectedEndNo);
+                }, 50);
+            } else {
+                pickerArea.style.display = 'none';
+            }
+            
+            startQuiz();
+        }
+
+        function showQuestion() {
+            if (currentIndex >= currentQuestions.length) {
+                alert("すべての問題が終わりました！最初から始めます。");
+                startQuiz();
+                return;
+            }
+
+            const q = currentQuestions[currentIndex];
+            document.getElementById('ranking-display').textContent = q.ranking;
+            document.getElementById('progress-display').textContent = `${currentIndex + 1} / ${currentQuestions.length} 問目`;
+            document.getElementById('result-display').textContent = '';
+            
+            document.getElementById('btn-next').style.display = 'none';
+            
+            if (currentIndex > 0) {
+                document.getElementById('btn-prev').style.display = 'inline-block';
+            } else {
+                document.getElementById('btn-prev').style.display = 'none';
+            }
+        }
+
+        function selectAnswer(selectedName) {
+            // すでに正解して次の問題ボタンが出ている間は重複クリックを防ぐ
+            if (document.getElementById('btn-next').style.display === 'inline-block') return;
+
+            const correctAnswer = currentQuestions[currentIndex].name;
+            const resultDiv = document.getElementById('result-display');
+            const rankingBox = document.getElementById('ranking-display');
+
+            resultDiv.textContent = '';
+            rankingBox.classList.add('flash-active');
+            
+            setTimeout(() => {
+                rankingBox.classList.remove('flash-active');
+                
+                if (selectedName === correctAnswer) {
+                    resultDiv.textContent = '正解！';
+                    resultDiv.className = 'result-message result-correct';
+                    document.getElementById('btn-next').style.display = 'inline-block';
+                    
+                    consecutiveCorrectCount++;
+                    updateComboDisplay();
+
+                    // 【パワーアップ修正】連続正解数に応じた祝い分け
+                    if (consecutiveCorrectCount === 39) {
+                        triggerCelebration("全問正解おめでとう！", "本当にがんばりました！ 🏆✨", true);
+                    } else if (consecutiveCorrectCount > 0 && consecutiveCorrectCount % 5 === 0) {
+                        triggerCelebration("おめでとう！", `連続した${consecutiveCorrectCount}個目！がんばりました！ 🎉`, false);
+                    }
+                } else {
+                    resultDiv.textContent = 'もう1回がんばれ';
+                    resultDiv.className = 'result-message result-incorrect';
+                    document.getElementById('btn-next').style.display = 'none';
+                    resetCombo();
+                }
+            }, 100);
+        }
+
+        function triggerCelebration(title, msg, isPerfect) {
+            const popup = document.getElementById('congrats-popup');
+            document.getElementById('congrats-title').textContent = title;
+            document.getElementById('congrats-msg').textContent = msg;
+
+            popup.classList.add('show');
+            setTimeout(() => { popup.classList.remove('show'); }, 2500);
+
+            // 39問全問正解(パーフェクト)なら2倍(60個)、それ以外は30個のクラッカー
+            const count = isPerfect ? 60 : 30;
+            for (let i = 0; i < count; i++) {
+                createConfettiPiece(true);
+                createConfettiPiece(false);
+            }
+        }
+
+        function createConfettiPiece(isLeft) {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            const colors = ['#f1c40f', '#e74c3c', '#3498db', '#2ecc71', '#9b59b6', '#e67e22'];
+            confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            confetti.style.top = (window.innerHeight * 0.6) + 'px';
+            
+            if (isLeft) {
+                confetti.style.left = '0px';
+                confetti.style.animation = 'launch-left 1.5s ease-out forwards';
+            } else {
+                confetti.style.right = '0px';
+                confetti.style.animation = 'launch-right 1.5s ease-out forwards';
+            }
+
+            const angle = (Math.random() * 60 + 15) * (Math.PI / 180);
+            const distance = Math.random() * 300 + 150;
+            const targetX = Math.cos(angle) * distance * (isLeft ? 1 : -1);
+            const targetY = -Math.sin(angle) * distance;
+
+            confetti.style.setProperty('--x', `${targetX}px`);
+            confetti.style.setProperty('--y', `${targetY}px`);
+            document.body.appendChild(confetti);
+
+            setTimeout(() => { confetti.remove(); }, 1500);
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            showQuestion();
+        }
+
+        function prevQuestion() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                resetCombo();
+                showQuestion();
+            }
+        }
+    </script>
+</body>
+</html>
